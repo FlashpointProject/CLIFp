@@ -5,6 +5,9 @@
 #include <qx/core/qx-json.h>
 #include <qx/utility/qx-macros.h>
 
+// C++ Includes
+#include <optional>
+
 // Project Includes
 #include "command/command.h"
 
@@ -153,8 +156,6 @@ private:
     static inline const QList<const QCommandLineOption*> CL_OPTIONS_SPECIFIC{&CL_OPTION_INSTALL};
 
     // General
-    static inline const QString RELEASE_ASSET_MAIN_TEMPLATE = u"CLIFp_%1_%2_%3_x64.%4.zip"_s;
-    static inline const QString RELEASE_ASSET_LINUX_CMP_TEMPLATE = u"%1++-%2"_s;
     static inline const QString UPDATE_STAGE_NAME = u"CLIFp Updater"_s;
 
     // Cache
@@ -192,7 +193,7 @@ public:
 //-Instance Functions------------------------------------------------------------------------------------------------------
 private:
     CUpdateError getLatestReleaseData(ReleaseData& data) const;
-    QString getTargetAssetName(const QString& tagName) const;
+    std::optional<ReleaseAsset> getTargetAsset(const ReleaseData& release) const;
     CUpdateError handleTransfers(const UpdateTransfers& transfers) const;
     CUpdateError checkAndPrepareUpdate() const;
     Qx::Error installUpdate(const QFileInfo& existingAppInfo) const;
