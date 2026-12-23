@@ -96,31 +96,33 @@ private:
         return mCurrentDiskDir.cd(subFolder);
     }
 
-    TExtractError processDir(const QString& name = {})
+    // This could also take std::optional<QuaZipFileInfo64>, but the folder info we need to pass will always be valid
+    // when present, so mind as well take the small perf gain of using a pointer
+    TExtractError processDir(const QuaZipFileInfo64* dirInfo = nullptr)
     {
         // Move to dir, unless processing root
-        if(!name.isEmpty())
+        if(dirInfo)
         {
-            if(!mCurrentZipDir.cd(name))
+            if(!mCurrentZipDir.cd(dirInfo->name))
                 return makeError(TExtractError::PathError);
-            if(!diskCdDown(name))
+            if(!diskCdDown(dirInfo->name))
                 return makeError(TExtractError::MakePath);
         }
 
         // Process files
-        const QStringList files = mCurrentZipDir.entryList(QDir::Files);
-        for(const QString& f : files)
+        const QList<QuaZipFileInfo64> files = mCurrentZipDir.entryInfoList64(QDir::Files);
+        for(const QuaZipFileInfo64& f : files)
             if(auto err = processFile(f); err.isValid())
                 return err;
 
         // Process sub-folders
-        const QStringList subFolders = mCurrentZipDir.entryList(QDir::Dirs);
-        for(const QString& sf : subFolders)
-            if(auto err = processDir(sf); err.isValid())
+        const QList<QuaZipFileInfo64> subFolders = mCurrentZipDir.entryInfoList64(QDir::Dirs);
+        for(const QuaZipFileInfo64& sf : subFolders)
+            if(auto err = processDir(&sf); err.isValid())
                 return err;
 
         // Return to parent dir, unless root
-        if(!name.isEmpty())
+        if(dirInfo)
         {
             if(!mCurrentZipDir.cdUp() || !mCurrentDiskDir.cdUp())
                 return makeError(TExtractError::PathError);
@@ -129,10 +131,10 @@ private:
         return TExtractError();
     }
 
-    TExtractError processFile(const QString name)
+    TExtractError processFile(const QuaZipFileInfo64& fileInfo)
     {
         // Change to archive file
-        if(!mZip.setCurrentFile(mCurrentZipDir.filePath(name)))
+        if(!mZip.setCurrentFile(mCurrentZipDir.filePath(fileInfo.name)))
             return makeError(TExtractError::PathError);
 
         // Open archive file and read data
@@ -143,7 +145,7 @@ private:
         mCurrentZipFile.close();
 
         // Change to disk file
-        mCurrentDiskFile.setFileName(mCurrentDiskDir.absoluteFilePath(name));
+        mCurrentDiskFile.setFileName(mCurrentDiskDir.absoluteFilePath(fileInfo.name));
 
         // Open disk file and write data
         if(!mCurrentDiskFile.open(QIODevice::WriteOnly))
