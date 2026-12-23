@@ -110,12 +110,14 @@ private:
         // Process files
         const QStringList files = mCurrentZipDir.entryList(QDir::Files);
         for(const QString& f : files)
-            processFile(f);
+            if(auto err = processFile(f); err.isValid())
+                return err;
 
         // Process sub-folders
         const QStringList subFolders = mCurrentZipDir.entryList(QDir::Dirs);
         for(const QString& sf : subFolders)
-            processDir(sf);
+            if(auto err = processDir(sf); err.isValid())
+                return err;
 
         // Return to parent dir, unless root
         if(!name.isEmpty())
