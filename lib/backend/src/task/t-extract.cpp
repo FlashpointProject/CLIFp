@@ -43,6 +43,10 @@ class TExtract::Extractor
 //-Class Variables-------------------------------------------------------------------------------------------------
 private:
     static inline const QString ERR_CODE_TEMPLATE = u"Code: 0x%1"_s;
+    static inline constexpr quint16 ZIP_DOS_HOST_ID = 0;
+    static inline constexpr quint16 ZIP_UNIX_HOST_ID = 3;
+    static inline constexpr quint32 ZIP_DOS_READ_ONLY = 0x01;
+    static inline constexpr quint32 ZIP_DOS_DIRECTORY = 0x10;
 
 //-Instance Variables------------------------------------------------------------------------------------------------
 private:
@@ -88,6 +92,77 @@ private:
     TExtractError makeError(TExtractError::Type t, const QString& s = {}) const { return TExtractError(mZip.getZipName(), t, s); }
     TExtractError makeZipError(TExtractError::Type t) const { return TExtractError(mZip.getZipName(), t, zipErrorString()); }
 
+    TExtractError replicatePermissions(QFile& diskFileOrDir, const QuaZipFileInfo64& zipEntryInfo, bool isDir)
+    {
+        // Get ID of host system used to create zip
+        const quint16 host = zipEntryInfo.versionCreated >> 8;
+
+#ifdef __linux__
+        // TODO: Maybe make this lambda a Qx function (under the Linux component?)?
+        auto permsFromPosixMode = [](quint32 mode){
+            QFile::Permissions permissions;
+            if(mode & 0400) permissions |= QFile::ReadOwner;
+            if(mode & 0200) permissions |= QFile::WriteOwner;
+            if(mode & 0100) permissions |= QFile::ExeOwner;
+            if(mode & 0040) permissions |= QFile::ReadGroup;
+            if(mode & 0020) permissions |= QFile::WriteGroup;
+            if(mode & 0010) permissions |= QFile::ExeGroup;
+            if(mode & 0004) permissions |= QFile::ReadOther;
+            if(mode & 0002) permissions |= QFile::WriteOther;
+            if(mode & 0001) permissions |= QFile::ExeOther;
+            return permissions;
+        };
+
+        quint32 mode = 0;
+        QFile::Permissions permissions;
+
+        // For Unix-host entries, QuaZip converts external mode bits to Qt permissions.
+        if(host == ZIP_UNIX_HOST_ID)
+            permissions = zipEntryInfo.getPermissions();
+        else if(host == ZIP_DOS_HOST_ID)
+        {
+            // Synthesize libarchive-style defaults from DOS directory/read-only attributes.
+            const quint32 dosAttributes = zipEntryInfo.externalAttr & 0xFF;
+            mode = isDir || (dosAttributes & ZIP_DOS_DIRECTORY) ? 0775 : 0664;
+            if(dosAttributes & ZIP_DOS_READ_ONLY)
+                mode &= 0555;
+        }
+
+        if(!permissions)
+        {
+            // Fall back to 0664 when the archive does not provide a usable mode.
+            if(mode == 0)
+                mode = 0664;
+            permissions = permsFromPosixMode(mode);
+        }
+
+        // Directories need execute permission to be traversable.
+        if(isDir)
+            permissions |= QFile::ExeOwner | QFile::ExeGroup | QFile::ExeOther;
+
+        // Apply archive-derived permissions to disk file/dir
+        if(!diskFileOrDir.setPermissions(permissions))
+            return makeError(TExtractError::SetFilePermissions, diskFileOrDir.fileName());
+#elif defined(_WIN32)
+        // Directory traversal already handles directory entries; only DOS read-only affects Qt permissions here.
+        Q_UNUSED(isDir);
+
+        // DOS attributes occupy the low byte of externalAttr.
+        const quint32 dosAttributes = zipEntryInfo.externalAttr & 0xFF;
+        if(host == ZIP_DOS_HOST_ID && (dosAttributes & ZIP_DOS_READ_ONLY))
+        {
+            // Preserve existing permissions while removing write access for read-only entries.
+            QFile::Permissions permissions = diskFileOrDir.permissions();
+            permissions &= ~(QFile::WriteOwner | QFile::WriteUser | QFile::WriteGroup | QFile::WriteOther);
+            if(!diskFileOrDir.setPermissions(permissions))
+                return makeError(TExtractError::SetFilePermissions, diskFileOrDir.fileName());
+        }
+#else
+        static_assert(false, "Unsupported operating system");
+#endif
+        return TExtractError();
+    }
+
     bool diskCdDown(const QString& subFolder)
     {
         if(!mCurrentDiskDir.exists(subFolder) && !mCurrentDiskDir.mkdir(subFolder))
@@ -121,9 +196,13 @@ private:
             if(auto err = processDir(&sf); err.isValid())
                 return err;
 
-        // Return to parent dir, unless root
+        // Replicate zip dir perms on disk then return to parent dir, unless root
         if(dirInfo)
         {
+            QFile dirAsFile(mCurrentDiskDir.absolutePath());
+            if(auto err = replicatePermissions(dirAsFile, *dirInfo, true); err.isValid())
+                return err;
+
             if(!mCurrentZipDir.cdUp() || !mCurrentDiskDir.cdUp())
                 return makeError(TExtractError::PathError);
         }
@@ -156,7 +235,7 @@ private:
 
         mCurrentDiskFile.close();
 
-        return TExtractError();
+        return replicatePermissions(mCurrentDiskFile, fileInfo, false);
     }
 
 public:

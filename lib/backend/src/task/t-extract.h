@@ -27,7 +27,8 @@ public:
         OpenArchiveFile,
         OpenDiskFile,
         WriteDiskFile,
-        GeneralZip
+        GeneralZip,
+        SetFilePermissions
     };
 
 //-Class Variables-------------------------------------------------------------
@@ -41,7 +42,8 @@ private:
         {OpenArchiveFile, u"Failed to open archive file."_s},
         {OpenDiskFile, u"Failed to open disk file."_s},
         {WriteDiskFile, u"Failed to write disk file."_s},
-        {GeneralZip, u"General zip error."_s}
+        {GeneralZip, u"General zip error."_s},
+        {SetFilePermissions, u"Failed to replicate zip file permissions on disk."_s}
     };
 
 //-Instance Variables-------------------------------------------------------------
