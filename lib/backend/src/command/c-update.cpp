@@ -256,6 +256,12 @@ CUpdateError CUpdate::handleTransfers(const UpdateTransfers& transfers) const
 
     for(const auto& ft : transfers.backup)
     {
+        if(!QFile::exists(ft.source))
+        {
+            logEvent(LOG_EVENT_BACKUP_NO_ORIGINAL.arg(ft.source));
+            continue;
+        }
+
         if(!doTransfer(ft, true, true, true))
         {
             CUpdateError err(CUpdateError::TransferFail, ft.dest);

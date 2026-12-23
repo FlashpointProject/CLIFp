@@ -144,6 +144,7 @@ private:
     static inline const QString LOG_EVENT_FILE_TRANSFER = u"Transferring \"%1\" to \"%2\""_s;
     static inline const QString LOG_EVENT_BACKUP_FILES = u"Backing up original files..."_s;
     static inline const QString LOG_EVENT_RESTORE_FILES = u"Restoring original files..."_s;
+    static inline const QString LOG_EVENT_BACKUP_NO_ORIGINAL = u"Skipping backup of missing file \"%1\""_s;
     static inline const QString LOG_EVENT_INSTALL_FILES = u"Installing new files..."_s;
 
     // Command line options
