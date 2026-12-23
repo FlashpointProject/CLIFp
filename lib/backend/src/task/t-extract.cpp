@@ -42,7 +42,10 @@ class TExtract::Extractor
 {
 //-Class Variables-------------------------------------------------------------------------------------------------
 private:
-    static inline const QString ERR_CODE_TEMPLATE = u"Code: 0x%1"_s;
+    static inline const QString ERR_CANT_CD_TEMPLATE = u"Can't cd into: %1"_s;
+    static inline const QString ERR_CANT_CHANGE_TO_ZIP_FILE = u"Can't switch zip to file: %1"_s;
+    static inline const QString ERR_CANT_CD_UP_TEMPLATE = u"Can't cd up from: %1"_s;
+    static inline const QString ERR_CODE_TEMPLATE = u"Zip Error Code: 0x%1"_s;
     static inline constexpr quint16 ZIP_DOS_HOST_ID = 0;
     static inline constexpr quint16 ZIP_UNIX_HOST_ID = 3;
     static inline constexpr quint32 ZIP_DOS_READ_ONLY = 0x01;
@@ -88,9 +91,27 @@ private:
 
 //-Instance Functions------------------------------------------------------------------------------------------------------
 private:
-    QString zipErrorString() const { return ERR_CODE_TEMPLATE.arg(mZip.getZipError(), 2, 16, QChar('0')); }
+    QString zipErrorString() const
+    {
+        QString errStr;
+        if(int err = mZip.getZipError(); err != UNZ_OK)
+            errStr = ERR_CODE_TEMPLATE.arg(mZip.getZipError(), 2, 16, QChar('0'));
+        return errStr;
+    }
+
     TExtractError makeError(TExtractError::Type t, const QString& s = {}) const { return TExtractError(mZip.getZipName(), t, s); }
-    TExtractError makeZipError(TExtractError::Type t) const { return TExtractError(mZip.getZipName(), t, zipErrorString()); }
+
+    TExtractError makeZipError(TExtractError::Type t,  const QString& s = {}) const
+    {
+        QString details = zipErrorString();
+        if(!s.isEmpty())
+        {
+            if(!details.isEmpty())
+                details.append(u"\n\n"_s);
+            details.append(s);
+        }
+        return TExtractError(mZip.getZipName(), t, details);
+    }
 
     TExtractError replicatePermissions(QFile& diskFileOrDir, const QuaZipFileInfo64& zipEntryInfo, bool isDir)
     {
@@ -178,10 +199,11 @@ private:
         // Move to dir, unless processing root
         if(dirInfo)
         {
-            if(!mCurrentZipDir.cd(dirInfo->name))
-                return makeError(TExtractError::PathError);
-            if(!diskCdDown(dirInfo->name))
-                return makeError(TExtractError::MakePath);
+            QString dName = dirInfo->name;
+            if(!mCurrentZipDir.cd(dName))
+                return makeZipError(TExtractError::PathError, ERR_CANT_CD_TEMPLATE.arg(dName));
+            if(!diskCdDown(dName))
+                return makeError(TExtractError::MakePath, dName);
         }
 
         // Process files
@@ -203,8 +225,11 @@ private:
             if(auto err = replicatePermissions(dirAsFile, *dirInfo, true); err.isValid())
                 return err;
 
-            if(!mCurrentZipDir.cdUp() || !mCurrentDiskDir.cdUp())
-                return makeError(TExtractError::PathError);
+            if(!mCurrentZipDir.cdUp())
+                return makeZipError(TExtractError::PathError, ERR_CANT_CD_UP_TEMPLATE.arg(mCurrentZipDir.path()));
+
+            if(!mCurrentDiskDir.cdUp())
+                return makeError(TExtractError::PathError, ERR_CANT_CD_UP_TEMPLATE.arg(mCurrentZipDir.path()));
         }
 
         return TExtractError();
@@ -212,9 +237,11 @@ private:
 
     TExtractError processFile(const QuaZipFileInfo64& fileInfo)
     {
+        QString fName = fileInfo.name;
+
         // Change to archive file
-        if(!mZip.setCurrentFile(mCurrentZipDir.filePath(fileInfo.name)))
-            return makeError(TExtractError::PathError);
+        if(!mZip.setCurrentFile(mCurrentZipDir.filePath(fName)))
+            return makeZipError(TExtractError::PathError, ERR_CANT_CHANGE_TO_ZIP_FILE.arg(fName));
 
         // Open archive file and read data
         if(!mCurrentZipFile.open(QIODevice::ReadOnly))
@@ -224,7 +251,7 @@ private:
         mCurrentZipFile.close();
 
         // Change to disk file
-        mCurrentDiskFile.setFileName(mCurrentDiskDir.absoluteFilePath(fileInfo.name));
+        mCurrentDiskFile.setFileName(mCurrentDiskDir.absoluteFilePath(fName));
 
         // Open disk file and write data
         if(!mCurrentDiskFile.open(QIODevice::WriteOnly))
@@ -247,7 +274,7 @@ public:
 
         // Ensure zip sub-folder is valid
         if(!mCurrentZipDir.exists())
-            return makeError(TExtractError::InvalidSubPath);
+            return makeZipError(TExtractError::InvalidSubPath);
 
         // Ensure root destination folder is present
         if(!mCurrentDiskDir.mkpath(u"."_s))
