@@ -89,7 +89,7 @@ private:
 private:
     // Data
     QString mPackPath;
-    QString mPathInPack; // NOTE: empty string for root, only supports directories currently.
+    QString mPathInPack; // NOTE: empty string for root, only supports directories currently (i.e. cannot set to extract just one file).
     QString mDestinationPath;
 
 //-Constructor----------------------------------------------------------------------------------------------------------

@@ -239,8 +239,16 @@ private:
     {
         QString fName = fileInfo.name;
 
-        // Change to archive file
-        if(!mZip.setCurrentFile(mCurrentZipDir.filePath(fName)))
+        /* Change to archive file
+         * TODO: This is a workaround due to QuaZipDir::filePath()'s naive implementation. It will return a path leading with './'
+         * when at the root, which is the incompatible with every other QuaZip facility and therefore cannot be used with
+         * QuaZip::setCurrentFile(), which breaks extraction for root files. So intead we treat the root as a special case and just
+         * supply the prefixless path directly instead of using the directory object.
+         *
+         * See: https://github.com/stachenov/quazip/issues/269
+         */
+        const QString properZipPath = mCurrentZipDir.isRoot() ? fName : mCurrentZipDir.filePath(fName);
+        if(!mZip.setCurrentFile(properZipPath))
             return makeZipError(TExtractError::PathError, ERR_CANT_CHANGE_TO_ZIP_FILE.arg(fName));
 
         // Open archive file and read data
