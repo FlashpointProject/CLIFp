@@ -88,8 +88,8 @@ private:
 //-Instance Variables------------------------------------------------------------------------------------------------
 private:
     // Data
-    QString mPackPath;
-    QString mPathInPack; // NOTE: empty string for root, only supports directories currently (i.e. cannot set to extract just one file).
+    QString mArchivePath;
+    QString mPathInArchive; // NOTE: empty string for root, only supports directories currently (i.e. cannot set to extract just one file).
     QString mDestinationPath;
 
 //-Constructor----------------------------------------------------------------------------------------------------------
@@ -101,12 +101,12 @@ public:
     QString name() const override;
     QStringList members() const override;
 
-    QString packPath() const;
-    QString pathInPack() const;
+    QString archivePath() const;
+    QString pathInArchive() const;
     QString destinationPath() const;
 
-    void setPackPath(QString path);
-    void setPathInPack(QString path);
+    void setArchivePath(QString path);
+    void setPathInArchive(QString path);
     void setDestinationPath(QString path);
 
     void perform() override;

@@ -315,28 +315,28 @@ QString TExtract::name() const { return NAME; }
 QStringList TExtract::members() const
 {
     QStringList ml = Task::members();
-    ml.append(u".packPath() = \""_s + mPackPath + u"\""_s);
-    ml.append(u".pathInPack() = \""_s + mPathInPack + u"\""_s);
+    ml.append(u".archivePath() = \""_s + mArchivePath + u"\""_s);
+    ml.append(u".pathInArchive() = \""_s + mPathInArchive + u"\""_s);
     ml.append(u".destinationPath() = \""_s + mDestinationPath + u"\""_s);
     return ml;
 }
 
-QString TExtract::packPath() const { return mPackPath; }
-QString TExtract::pathInPack() const { return mPathInPack; }
+QString TExtract::archivePath() const { return mArchivePath; }
+QString TExtract::pathInArchive() const { return mPathInArchive; }
 QString TExtract::destinationPath() const { return mDestinationPath; }
 
-void TExtract::setPackPath(QString path) { mPackPath = path; }
-void TExtract::setPathInPack(QString path) { mPathInPack = path; }
+void TExtract::setArchivePath(QString path) { mArchivePath = path; }
+void TExtract::setPathInArchive(QString path) { mPathInArchive = path; }
 void TExtract::setDestinationPath(QString path) { mDestinationPath = path; }
 
 void TExtract::perform()
 {
     // Log string
-    QFileInfo packFileInfo(mPackPath);
-    logEvent(LOG_EVENT_EXTRACTING_ARCHIVE.arg(packFileInfo.fileName()));
+    QFileInfo archiveFileInfo(mArchivePath);
+    logEvent(LOG_EVENT_EXTRACTING_ARCHIVE.arg(archiveFileInfo.fileName()));
 
-    // Extract pack
-    Extractor extractor(mPackPath, mPathInPack, mDestinationPath);
+    // Extract archive
+    Extractor extractor(mArchivePath, mPathInArchive, mDestinationPath);
     TExtractError ee = extractor.extract();
     if(ee.isValid())
         postDirective<DError>(ee);
