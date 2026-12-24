@@ -139,12 +139,12 @@ CUpdate::UpdateTransfers CUpdate::determineTransfers(const QStringList& files, c
 }
 
 //Public:
-bool CUpdate::isUpdateCacheClearable() { return updateCacheDir().exists() && !smPersistCache; }
+bool CUpdate::isUpdateCacheClearable() { return !smPersistCache; }
 
 CUpdateError CUpdate::clearUpdateCache()
 {
     QDir uc = updateCacheDir();
-    bool removed = uc.exists() && uc.removeRecursively();
+    bool removed = !uc.exists() || uc.removeRecursively();
     return CUpdateError(removed ? CUpdateError::NoError : CUpdateError::CacheClearFail, {}, Qx::Warning);
 }
 
@@ -297,6 +297,14 @@ CUpdateError CUpdate::checkAndPrepareUpdate() const
         return err;
     }
 
+    // Ensure previous attempts cannot leave files that could accidentally be reused.
+    logEvent(LOG_EVENT_ENSURING_CACHE_CLEAR);
+    if(CUpdateError err = clearUpdateCache(); err.isValid())
+    {
+        postDirective<DError>(err);
+        return err;
+    }
+
     // Check for update
     postDirective<DStatusUpdate>(STATUS, STATUS_CHECKING);
     logEvent(LOG_EVENT_CHECKING_FOR_NEWER_VERSION);
@@ -340,6 +348,7 @@ CUpdateError CUpdate::checkAndPrepareUpdate() const
     if(shouldUpdate)
     {
         logEvent(LOG_EVENT_UPDATE_ACCEPED);
+        smPersistCache = true;
 
         // Queue update
         QDir uDownloadDir = updateDownloadDir();
@@ -369,8 +378,6 @@ CUpdateError CUpdate::checkAndPrepareUpdate() const
         execTask->setUseParentEnvironment(); // This is a regular process that should use a std environment
         mCore.enqueueSingleTask(execTask);
 
-        // Maintain update cache until installer runs
-        smPersistCache = true;
     }
     else
         logEvent(LOG_EVENT_UPDATE_REJECTED);
@@ -455,10 +462,11 @@ bool CUpdate::autoBlockNewInstances() const { return false; }
 
 Qx::Error CUpdate::perform()
 {
-    /* Persist cache during setup so that files remain for install, and during install (so always)
-     * since the installer cannot delete itself while it's running
-     */
-    smPersistCache = true;
-    return mParser.isSet(CL_OPTION_INSTALL) ? installUpdate(QFileInfo(mParser.value(CL_OPTION_INSTALL))) :
-               checkAndPrepareUpdate();
+    if(mParser.isSet(CL_OPTION_INSTALL))
+    {
+        smPersistCache = true; // Installer cannot delete the cache containing its running executable
+        return installUpdate(QFileInfo(mParser.value(CL_OPTION_INSTALL)));
+    }
+
+    return checkAndPrepareUpdate();
 }

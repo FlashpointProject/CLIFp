@@ -135,6 +135,7 @@ private:
     // Log - Prepare
     static inline const QString LOG_EVENT_CHECKING_FOR_NEWER_VERSION = u"Checking if a newer release is available..."_s;
     static inline const QString LOG_EVENT_UPDATE_AVAILABLE = u"Update available (%1)."_s;
+    static inline const QString LOG_EVENT_ENSURING_CACHE_CLEAR = u"Ensuring the update cache is clear..."_s;
     static inline const QString LOG_EVENT_UPDATE_ACCEPED = u"Queuing update..."_s;
     static inline const QString LOG_EVENT_UPDATE_REJECTED = u"Update rejected"_s;
 
