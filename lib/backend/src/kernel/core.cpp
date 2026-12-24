@@ -879,8 +879,8 @@ Qx::Error Core::enqueueDataPackTasks(const Fp::GameData& gameData)
         {
             TExtract* extractTask = new TExtract(*this);
             extractTask->setStage(Task::Stage::Auxiliary);
-            extractTask->setPackPath(packPath);
-            extractTask->setPathInPack(u"content"_s);
+            extractTask->setArchivePath(packPath);
+            extractTask->setPathInArchive(u"content"_s);
             extractTask->setDestinationPath(extractRoot.absolutePath());
 
             mTaskQueue.push(extractTask);

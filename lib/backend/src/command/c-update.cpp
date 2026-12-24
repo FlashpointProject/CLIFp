@@ -363,7 +363,7 @@ CUpdateError CUpdate::checkAndPrepareUpdate() const
 
         TExtract* extractTask = new TExtract(mCore);
         extractTask->setStage(Task::Stage::Primary);
-        extractTask->setPackPath(uDownloadDir.absoluteFilePath(tempName));
+        extractTask->setArchivePath(uDownloadDir.absoluteFilePath(tempName));
         extractTask->setDestinationPath(uDataDir.absolutePath());
         mCore.enqueueSingleTask(extractTask);
 
