@@ -27,7 +27,8 @@ public:
         OpenArchiveFile,
         OpenDiskFile,
         WriteDiskFile,
-        GeneralZip
+        GeneralZip,
+        SetFilePermissions
     };
 
 //-Class Variables-------------------------------------------------------------
@@ -41,7 +42,8 @@ private:
         {OpenArchiveFile, u"Failed to open archive file."_s},
         {OpenDiskFile, u"Failed to open disk file."_s},
         {WriteDiskFile, u"Failed to write disk file."_s},
-        {GeneralZip, u"General zip error."_s}
+        {GeneralZip, u"General zip error."_s},
+        {SetFilePermissions, u"Failed to replicate zip file permissions on disk."_s}
     };
 
 //-Instance Variables-------------------------------------------------------------
@@ -86,8 +88,8 @@ private:
 //-Instance Variables------------------------------------------------------------------------------------------------
 private:
     // Data
-    QString mPackPath;
-    QString mPathInPack; // NOTE: empty string for root, only supports directories currently.
+    QString mArchivePath;
+    QString mPathInArchive; // NOTE: empty string for root, only supports directories currently (i.e. cannot set to extract just one file).
     QString mDestinationPath;
 
 //-Constructor----------------------------------------------------------------------------------------------------------
@@ -99,12 +101,12 @@ public:
     QString name() const override;
     QStringList members() const override;
 
-    QString packPath() const;
-    QString pathInPack() const;
+    QString archivePath() const;
+    QString pathInArchive() const;
     QString destinationPath() const;
 
-    void setPackPath(QString path);
-    void setPathInPack(QString path);
+    void setArchivePath(QString path);
+    void setPathInArchive(QString path);
     void setDestinationPath(QString path);
 
     void perform() override;

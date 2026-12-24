@@ -4,6 +4,7 @@
 // Qt Includes
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QThread>
 
@@ -66,7 +67,7 @@ QString CUpdate::sanitizeCompiler(QString cmp)
     if(cmp.contains("clang", Qt::CaseInsensitive))
         cmp = "clang++";
     else if(cmp.contains("gnu", Qt::CaseInsensitive))
-        cmp = "gcc++";
+        cmp = "g++";
     else if(cmp.contains("msvc", Qt::CaseInsensitive))
         cmp = "msvc";
     else
@@ -138,12 +139,12 @@ CUpdate::UpdateTransfers CUpdate::determineTransfers(const QStringList& files, c
 }
 
 //Public:
-bool CUpdate::isUpdateCacheClearable() { return updateCacheDir().exists() && !smPersistCache; }
+bool CUpdate::isUpdateCacheClearable() { return !smPersistCache; }
 
 CUpdateError CUpdate::clearUpdateCache()
 {
     QDir uc = updateCacheDir();
-    bool removed = uc.exists() && uc.removeRecursively();
+    bool removed = !uc.exists() || uc.removeRecursively();
     return CUpdateError(removed ? CUpdateError::NoError : CUpdateError::CacheClearFail, {}, Qx::Warning);
 }
 
@@ -193,20 +194,35 @@ CUpdateError CUpdate::getLatestReleaseData(ReleaseData& data) const
     return CUpdateError();
 }
 
-QString CUpdate::getTargetAssetName(const QString& tagName) const
+std::optional<CUpdate::ReleaseAsset> CUpdate::getTargetAsset(const ReleaseData& release) const
 {
     BuildInfo bi = mCore.buildInfo();
 
-    QString cmpStr = sanitizeCompiler(bi.compiler);
-    if(bi.system == BuildInfo::Linux)
-        cmpStr = RELEASE_ASSET_LINUX_CMP_TEMPLATE.arg(cmpStr, QString::number(bi.compilerVersion.majorVersion()));
-
-    return RELEASE_ASSET_MAIN_TEMPLATE.arg(
-        tagName,
-        ENUM_NAME(bi.system),
-        ENUM_NAME(bi.linkage),
-        cmpStr
+    QString pattern = u"^CLIFp_%1_%2_%3_x64"_s.arg(
+        QRegularExpression::escape(release.tag_name),
+        QRegularExpression::escape(ENUM_NAME(bi.system)),
+        QRegularExpression::escape(ENUM_NAME(bi.linkage))
     );
+
+    if(bi.system == BuildInfo::Linux)
+    {
+        QString compiler = sanitizeCompiler(bi.compiler);
+        QString compilerVersion = QString::number(bi.compilerVersion.majorVersion());
+        pattern += u"_(?:\\[|\\.)\\d{2}\\.\\d{2}_"_s +
+            QRegularExpression::escape(compiler) + u"-"_s +
+            QRegularExpression::escape(compilerVersion) + u"\\]?"_s;
+    }
+
+    pattern += u"\\.zip$"_s;
+    QRegularExpression targetAsset(pattern);
+    auto assetItr = std::find_if(release.assets.cbegin(), release.assets.cend(), [&](const auto& asset){
+        return targetAsset.match(asset.name).hasMatch();
+    });
+
+    if(assetItr == release.assets.cend())
+        return std::nullopt;
+
+    return *assetItr;
 }
 
 CUpdateError CUpdate::handleTransfers(const UpdateTransfers& transfers) const
@@ -240,6 +256,12 @@ CUpdateError CUpdate::handleTransfers(const UpdateTransfers& transfers) const
 
     for(const auto& ft : transfers.backup)
     {
+        if(!QFile::exists(ft.source))
+        {
+            logEvent(LOG_EVENT_BACKUP_NO_ORIGINAL.arg(ft.source));
+            continue;
+        }
+
         if(!doTransfer(ft, true, true, true))
         {
             CUpdateError err(CUpdateError::TransferFail, ft.dest);
@@ -275,6 +297,14 @@ CUpdateError CUpdate::checkAndPrepareUpdate() const
         return err;
     }
 
+    // Ensure previous attempts cannot leave files that could accidentally be reused.
+    logEvent(LOG_EVENT_ENSURING_CACHE_CLEAR);
+    if(CUpdateError err = clearUpdateCache(); err.isValid())
+    {
+        postDirective<DError>(err);
+        return err;
+    }
+
     // Check for update
     postDirective<DStatusUpdate>(STATUS, STATUS_CHECKING);
     logEvent(LOG_EVENT_CHECKING_FOR_NEWER_VERSION);
@@ -306,17 +336,9 @@ CUpdateError CUpdate::checkAndPrepareUpdate() const
     }
     logEvent(LOG_EVENT_UPDATE_AVAILABLE.arg(rd.tag_name));
 
-    // Get current build info
-    BuildInfo bi = mCore.buildInfo();
-
     // Check for applicable artifact
-    QString targetAsset = getTargetAssetName(rd.tag_name);
-
-    auto aItr = std::find_if(rd.assets.cbegin(), rd.assets.cend(), [&](const auto& a){
-        return a.name == targetAsset;
-    });
-
-    if(aItr == rd.assets.cend())
+    std::optional<ReleaseAsset> targetAsset = getTargetAsset(rd);
+    if(!targetAsset)
     {
         postDirective<DError>(Qx::GenericError(Qx::Warning, 12181, WRN_NO_MATCHING_BUILD_P, WRN_NO_MATCHING_BUILD_S));
         return CUpdateError();
@@ -326,6 +348,7 @@ CUpdateError CUpdate::checkAndPrepareUpdate() const
     if(shouldUpdate)
     {
         logEvent(LOG_EVENT_UPDATE_ACCEPED);
+        smPersistCache = true;
 
         // Queue update
         QDir uDownloadDir = updateDownloadDir();
@@ -335,12 +358,12 @@ CUpdateError CUpdate::checkAndPrepareUpdate() const
         TDownload* downloadTask = new TDownload(mCore);
         downloadTask->setStage(Task::Stage::Primary);
         downloadTask->setDescription(u"update"_s);
-        downloadTask->addFile({.target = aItr->browser_download_url, .dest = uDownloadDir.absoluteFilePath(tempName)});
+        downloadTask->addFile({.target = targetAsset->browser_download_url, .dest = uDownloadDir.absoluteFilePath(tempName)});
         mCore.enqueueSingleTask(downloadTask);
 
         TExtract* extractTask = new TExtract(mCore);
         extractTask->setStage(Task::Stage::Primary);
-        extractTask->setPackPath(uDownloadDir.absoluteFilePath(tempName));
+        extractTask->setArchivePath(uDownloadDir.absoluteFilePath(tempName));
         extractTask->setDestinationPath(uDataDir.absolutePath());
         mCore.enqueueSingleTask(extractTask);
 
@@ -355,8 +378,6 @@ CUpdateError CUpdate::checkAndPrepareUpdate() const
         execTask->setUseParentEnvironment(); // This is a regular process that should use a std environment
         mCore.enqueueSingleTask(execTask);
 
-        // Maintain update cache until installer runs
-        smPersistCache = true;
     }
     else
         logEvent(LOG_EVENT_UPDATE_REJECTED);
@@ -441,10 +462,11 @@ bool CUpdate::autoBlockNewInstances() const { return false; }
 
 Qx::Error CUpdate::perform()
 {
-    /* Persist cache during setup so that files remain for install, and during install (so always)
-     * since the installer cannot delete itself while it's running
-     */
-    smPersistCache = true;
-    return mParser.isSet(CL_OPTION_INSTALL) ? installUpdate(QFileInfo(mParser.value(CL_OPTION_INSTALL))) :
-               checkAndPrepareUpdate();
+    if(mParser.isSet(CL_OPTION_INSTALL))
+    {
+        smPersistCache = true; // Installer cannot delete the cache containing its running executable
+        return installUpdate(QFileInfo(mParser.value(CL_OPTION_INSTALL)));
+    }
+
+    return checkAndPrepareUpdate();
 }

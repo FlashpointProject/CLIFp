@@ -5,6 +5,9 @@
 #include <qx/core/qx-json.h>
 #include <qx/utility/qx-macros.h>
 
+// C++ Includes
+#include <optional>
+
 // Project Includes
 #include "command/command.h"
 
@@ -132,6 +135,7 @@ private:
     // Log - Prepare
     static inline const QString LOG_EVENT_CHECKING_FOR_NEWER_VERSION = u"Checking if a newer release is available..."_s;
     static inline const QString LOG_EVENT_UPDATE_AVAILABLE = u"Update available (%1)."_s;
+    static inline const QString LOG_EVENT_ENSURING_CACHE_CLEAR = u"Ensuring the update cache is clear..."_s;
     static inline const QString LOG_EVENT_UPDATE_ACCEPED = u"Queuing update..."_s;
     static inline const QString LOG_EVENT_UPDATE_REJECTED = u"Update rejected"_s;
 
@@ -141,6 +145,7 @@ private:
     static inline const QString LOG_EVENT_FILE_TRANSFER = u"Transferring \"%1\" to \"%2\""_s;
     static inline const QString LOG_EVENT_BACKUP_FILES = u"Backing up original files..."_s;
     static inline const QString LOG_EVENT_RESTORE_FILES = u"Restoring original files..."_s;
+    static inline const QString LOG_EVENT_BACKUP_NO_ORIGINAL = u"Skipping backup of missing file \"%1\""_s;
     static inline const QString LOG_EVENT_INSTALL_FILES = u"Installing new files..."_s;
 
     // Command line options
@@ -153,8 +158,6 @@ private:
     static inline const QList<const QCommandLineOption*> CL_OPTIONS_SPECIFIC{&CL_OPTION_INSTALL};
 
     // General
-    static inline const QString RELEASE_ASSET_MAIN_TEMPLATE = u"CLIFp_%1_%2_%3_x64.%4.zip"_s;
-    static inline const QString RELEASE_ASSET_LINUX_CMP_TEMPLATE = u"%1++-%2"_s;
     static inline const QString UPDATE_STAGE_NAME = u"CLIFp Updater"_s;
 
     // Cache
@@ -192,7 +195,7 @@ public:
 //-Instance Functions------------------------------------------------------------------------------------------------------
 private:
     CUpdateError getLatestReleaseData(ReleaseData& data) const;
-    QString getTargetAssetName(const QString& tagName) const;
+    std::optional<ReleaseAsset> getTargetAsset(const ReleaseData& release) const;
     CUpdateError handleTransfers(const UpdateTransfers& transfers) const;
     CUpdateError checkAndPrepareUpdate() const;
     Qx::Error installUpdate(const QFileInfo& existingAppInfo) const;
