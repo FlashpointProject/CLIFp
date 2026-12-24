@@ -182,6 +182,10 @@ jobs:
             -LiteralPath (Join-Path $env:GITHUB_WORKSPACE "README.md") `
             -Destination (Join-Path $docsDir "index.md")
 
+        Copy-Item `
+            -LiteralPath (Join-Path $env:GITHUB_WORKSPACE "site/static/icon.png") `
+            -Destination (Join-Path $docsDir "icon.png")
+
         Get-ChildItem -LiteralPath (Join-Path $env:GITHUB_WORKSPACE "doc") -Force |
             Copy-Item -Destination $docContentDir -Recurse -Force
     - name: Build documentation
@@ -200,6 +204,7 @@ jobs:
         config = load_config(
             config_file="site/mkdocs.yml",
             site_url=os.environ["MKDOCS_SITE_URL"],
+            repo_url=f"https://github.com/{os.environ['GITHUB_REPOSITORY']}",
         )
         build(config)
         '@ | python -

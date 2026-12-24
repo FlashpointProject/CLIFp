@@ -6,6 +6,9 @@ site_dir: ../_site-mkdocs
 
 theme:
   name: material
+  logo: icon.png
+  features:
+    - navigation.expand
 
 plugins:
   - search
