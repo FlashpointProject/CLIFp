@@ -13,7 +13,7 @@ project(CLIFp
 
 # Get helper scripts
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/FetchOBCMake.cmake)
-fetch_ob_cmake("v0.4.3.1")
+fetch_ob_cmake("50a356e211452fe7e744b673add9710eff46a863")
 
 # Initialize project according to standard rules
 include(OB/Project)
@@ -21,6 +21,7 @@ ob_standard_project_setup(
     FORMAL_NAME "CLI Flashpoint"
     ORGANIZATION "Flashpoint Archive"
     DOMAIN "flashpointarchive"
+    TLD "org"
 )
 ob_project_github_urls(
     USER_ORG "FlashpointProject"

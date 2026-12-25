@@ -59,7 +59,8 @@ FrontendFramework::FrontendFramework(QGuiApplication* app, const QString& name) 
     mApp->setApplicationName(PROJECT_APP_NAME);
     mApp->setApplicationVersion(PROJECT_VERSION_STR);
     mApp->setOrganizationName(PROJECT_ORGANIZATION_NAME);
-    mApp->setOrganizationDomain(PROJECT_ORGANIZATION_NAME + u".com"_s);
+    mApp->setOrganizationDomain(PROJECT_ORGANIZATION_DOMAIN);
+    mApp->setDesktopFileName(PROJECT_FULL_DOMAIN_REVERSE);
 
     /* Init settings accessor AFTER setting app details
      *
