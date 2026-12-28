@@ -163,19 +163,8 @@ jobs:
       run: |
         $owner, $repo = $env:GITHUB_REPOSITORY.Split('/', 2)
         $env:MKDOCS_SITE_URL = "https://$owner.github.io/$repo/"
-
-        @'
-        import os
-        from mkdocs.commands.build import build
-        from mkdocs.config import load_config
-
-        config = load_config(
-            config_file="site/mkdocs.yml",
-            site_url=os.environ["MKDOCS_SITE_URL"],
-            repo_url=f"https://github.com/{os.environ['GITHUB_REPOSITORY']}",
-        )
-        build(config)
-        '@ | python -
+        $env:MKDOCS_REPO_URL = "https://github.com/$env:GITHUB_REPOSITORY"
+        python -m mkdocs build --strict --config-file site/mkdocs.yml
 
         if ($LASTEXITCODE -ne 0) {
             throw "MkDocs build failed."

@@ -1,8 +1,16 @@
 site_name: CLIFp Documentation
-# site_url: This is supplied at build time from GITHUB_REPOSITORY in the Pages workflow
+site_url: !ENV MKDOCS_SITE_URL
+repo_url: !ENV MKDOCS_REPO_URL
 
 docs_dir: docs
 site_dir: ../_site-mkdocs
+strict: true
+
+validation:
+  nav:
+    omitted_files: warn
+  links:
+    anchors: warn
 
 theme:
   name: material
