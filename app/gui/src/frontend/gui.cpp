@@ -6,16 +6,72 @@
 #include <QWindow>
 #include <QFileDialog>
 #include <QInputDialog>
+#ifdef __linux__
+    #include <QDir>
+    #include <QStandardPaths>
+#endif
 
 // Qx Includes
 #include <qx/widgets/qx-common-widgets.h>
 #include <qx/core/qx-string.h>
+#ifdef __linux__
+    #include <qx/linux/qx-applicationdesktopentry.h>
+#endif
 
 // Magic enum
 #include "magic_enum_utility.hpp"
 
 // Project Includes
 #include "frontend/assisted/dialog/actionmenudialog.h"
+#ifdef __linux__
+    #include "_frontend_project_vars.h"
+#endif
+
+#ifdef __linux__
+namespace
+{
+
+QString quoteDesktopExecArgument(QString argument)
+{
+    argument.replace(u'%', u"%%"_s);
+    argument.replace(u'\\', u"\\\\"_s);
+    argument.replace(u'"', u"\\\""_s);
+    argument.replace(u'`', u"\\`"_s);
+    argument.replace(u'$', u"\\$"_s);
+    return u"\""_s + argument + u"\""_s;
+}
+
+/* This is manily for associating our icon with any windows from our program, and is tehrefore marked as NoDisplay
+ * to prevent it from acting as a shortcut (which is not feasible since there is no formal install process and
+ * then user may have multiple copies of CLIFp at once
+ */
+bool updateBaselineDesktopEntry(const QApplication* app)
+{
+    const QString dataLocation = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
+    if(dataLocation.isEmpty())
+        return false;
+
+    QDir dataDir(dataLocation);
+    if(!dataDir.mkpath(u"applications"_s))
+        return false;
+
+    Qx::ApplicationDesktopEntry desktopEntry;
+    desktopEntry.setName(app->applicationName());
+    desktopEntry.setStartupWMClass(app->applicationName());
+    // The desktop ID stays installation-independent, but Exec must resolve to this running copy,
+    // so we need to update it every run incase the location has changed
+    desktopEntry.setExec(quoteDesktopExecArgument(app->applicationFilePath()));
+    desktopEntry.setIcon(PROJECT_SHORT_NAME);
+    desktopEntry.setNoDisplay(true);
+    desktopEntry.setTerminal(false);
+
+    const QString desktopEntryPath = dataDir.filePath(
+        u"applications/"_s + app->desktopFileName() + u".desktop"_s);
+    return !Qx::DesktopEntry::writeToDisk(desktopEntryPath, &desktopEntry).isFailure();
+}
+
+}
+#endif
 
 //===============================================================================================================
 // FrontendGui
@@ -35,6 +91,8 @@ FrontendGui::FrontendGui(QApplication* app) :
 #ifdef __linux__
     // Set application icon
     app->setWindowIcon(appIconFromResources());
+    if(!updateBaselineDesktopEntry(app))
+        qWarning("Failed to install baseline user desktop entry!");
 #endif
     setupTrayIcon();
     setupProgressDialog();

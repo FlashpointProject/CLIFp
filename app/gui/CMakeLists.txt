@@ -2,6 +2,17 @@
 
 set(PRETTY_NAME "${PROJECT_NAME}")
 
+set(APP_GUI_LINKS
+    PRIVATE
+        CLIFp::FrontendFramework
+        ${Qt}::Widgets
+        Qx::Widgets
+        magic_enum::magic_enum
+)
+if(CMAKE_SYSTEM_NAME STREQUAL Linux)
+    list(APPEND APP_GUI_LINKS Qx::Linux)
+endif()
+
 # Add via ob standard executable
 include(OB/Executable)
 ob_add_standard_executable(${APP_GUI_TARGET_NAME}
@@ -24,11 +35,7 @@ ob_add_standard_executable(${APP_GUI_TARGET_NAME}
         main.cpp
     RESOURCE "resources.qrc"
     LINKS
-        PRIVATE
-            CLIFp::FrontendFramework
-            ${Qt}::Widgets
-            Qx::Widgets
-            magic_enum::magic_enum
+        ${APP_GUI_LINKS}
     CONFIG STANDARD
     WIN32
 )
