@@ -6,14 +6,14 @@ cmake_minimum_required(VERSION 3.24.0...3.31.0)
 # Project
 # NOTE: DON'T USE TRAILING ZEROS IN VERSIONS
 project(CLIFp
-    VERSION 0.9.20
+    VERSION 0.9.20.1
     LANGUAGES CXX
     DESCRIPTION "Command-line Interface for Flashpoint Archive"
 )
 
 # Get helper scripts
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/FetchOBCMake.cmake)
-fetch_ob_cmake("13feb27bb5e40121d77f28424899f6883e22b8c6")
+fetch_ob_cmake("v0.4.4")
 
 # Initialize project according to standard rules
 include(OB/Project)
